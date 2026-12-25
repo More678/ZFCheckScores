@@ -14,7 +14,7 @@ def md5_encrypt(string):
     return hashlib.md5(string.encode()).hexdigest()
 
 
-# 获取最近提交的几门课程及其分数、学分、绩点和提交时间
+# 获取最近提交的几门课程及其分数、任课教师、学分、绩点、提交时间和提交人
 # 没有成绩或获取成绩时出错（此时grade不是列表）则返回空字符串
 def get_latest_grades_text(grade, count=3):
     if not isinstance(grade, list):
@@ -31,19 +31,19 @@ def get_latest_grades_text(grade, count=3):
             float(score)
         except ValueError:
             score = f"{score} ({course['percentage_grades']})"
-        lines.append(f"{course['title']}：{score}\n\n")
+        lines.append(f"{course['title']}：{score}\n")
         # 教务系统没有提供的信息不显示
-        details = [
-            f"- {name}：{course[key]}\n"
-            for name, key in (
-                ("学分", "credit"),
-                ("绩点", "grade_point"),
-                ("提交时间", "submission_time"),
-            )
-            if course.get(key) not in (None, "")
-        ]
-        if details:
-            lines.append("".join(details) + "\n")
+        for name, key in (
+            ("任课教师", "teacher"),
+            ("学分", "credit"),
+            ("绩点", "grade_point"),
+            ("提交时间", "submission_time"),
+            ("提交人", "name_of_submitter"),
+        ):
+            if course.get(key) not in (None, ""):
+                lines.append(f"{name}：{course[key]}\n")
+        # 每门课程之间空一行
+        lines.append("\n")
     return "".join(lines)
 
 
