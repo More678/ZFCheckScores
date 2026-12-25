@@ -39,8 +39,6 @@ workflow_info = (
     f"Beijing Time：{beijing_time}"
 )
 
-copyright_text = "Copyright © 2024 NianBroken. All rights reserved."
-
 
 def write_github_summary(run_log, lgn_code):
     # 检查 run_log 是否为空，若为空则赋值为“未知错误”
@@ -56,8 +54,7 @@ def write_github_summary(run_log, lgn_code):
         f"你因 **{run_log}** 原因而登录失败，错误代码为 **{lgn_code}**。\n"
         f"若你不明白或不理解为什么登录失败，请到上游仓库的 "
         f"[Issue](https://github.com/NianBroken/ZFCheckScores/issues/new 'Issue') 中寻求帮助。\n"
-        f"{workflow_info}\n"
-        f"{copyright_text}"
+        f"{workflow_info}"
     )
 
     # 将任意个数的换行替换为两个换行

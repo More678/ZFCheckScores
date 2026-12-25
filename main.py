@@ -6,14 +6,33 @@ import shutil
 from scripts.user_login import login
 from scripts.get_user_info import get_user_info
 from scripts.get_grade import get_grade
-from scripts.get_selected_courses import get_selected_courses
 from scripts.push import send_message
-from datetime import datetime
 
 
 # MD5加密
 def md5_encrypt(string):
     return hashlib.md5(string.encode()).hexdigest()
+
+
+# 获取最近提交的几门课程及其分数，每门课程一行
+# 没有成绩或获取成绩时出错（此时grade不是列表）则返回空字符串
+def get_latest_grades_text(grade, count=3):
+    if not isinstance(grade, list):
+        return ""
+    # 没有提交时间的成绩排在最后
+    latest_grade = sorted(
+        grade, key=lambda course: course["submission_time"] or "", reverse=True
+    )[:count]
+    lines = []
+    for course in latest_grade:
+        score = course["grade"]
+        # 如果成绩非数字，如及格、良好、中等、优秀等，则同时显示百分制成绩
+        try:
+            float(score)
+        except ValueError:
+            score = f"{score} ({course['percentage_grades']})"
+        lines.append(f"{course['title']}：{score}\n\n")
+    return "".join(lines)
 
 
 # 从环境变量中提取教务系统的URL、用户名、密码和TOKEN等信息
@@ -55,9 +74,6 @@ run_log = ""
 
 # 初始化错误内容
 error_content = []
-
-# 当前时间
-current_time = "------\n" + datetime.now().strftime("%Y-%m-%d %H:%M:%S:%f")[:-3]
 
 # 当前文件名
 current_file_name = os.path.realpath(__file__)
@@ -153,12 +169,6 @@ with open(grade_file_path, "r") as grade_file, open(old_grade_file_path, "r") as
     grade_content = grade_file.read()
     old_grade_content = old_grade_file.read()
 
-# 整合MD5值
-integrated_grade_info += f"\n" f"MD5：{encrypted_integrated_grade_info}"
-
-# 获取未公布成绩的课程和异常的课程
-selected_courses_filtering = get_selected_courses(student_client)
-
 # 工作流信息
 workflow_info = (
     f"------\n"
@@ -177,36 +187,24 @@ workflow_info = (
     f"Beijing Time：{beijing_time}"
 )
 
-copyright_text = "Copyright © 2024 NianBroken. All rights reserved."
+# 推送消息的标题
+push_title = "更新提醒"
 
 # 第一次运行时的提示文本
 first_run_text = (
     "你的程序运行成功\n"
     "从现在开始,程序将会每隔 30 分钟自动检测一次成绩是否有更新\n"
-    "若有更新,将通过微信推送及时通知你\n"
+    "若有更新,将及时通知你\n"
     "------"
 )
 
-# 整合所有信息
-# 注意此处integrated_send_info保存的是未加密的信息,仅用于信息推送
-# 若是在 Github Actions 等平台运行,请不要使用print(integrated_send_info)
-integrated_send_info = (
-    f"{integrated_info}\n"
-    f"{integrated_grade_info}\n"
-    f"{selected_courses_filtering}\n"
-    f"{workflow_info if github_actions else current_time}\n"
-    f"{copyright_text}"
-)
-
-# 整合首次运行时需要使用到的所有信息
-first_time_run_integrated_send_info = f"{first_run_text}\n" f"{integrated_send_info}"
-
-# 整合成绩已更新时需要使用到的所有信息
-grades_updated_push_integrated_send_info = (
-    f"{'强制推送信息成功' if force_push_message else '教务管理系统成绩已更新'}\n"
-    f"------\n"
-    f"{integrated_send_info}"
-)
+# 推送内容
+# Showdoc的内容审核会拒绝包含完整成绩明细的消息，因此只推送最近3门课程的分数
+latest_grades_text = get_latest_grades_text(grade)
+push_content_ending = f"{latest_grades_text}完整信息请登录教务管理系统查看。"
+first_run_push_content = f"程序运行成功，有更新时会通知你。\n\n{push_content_ending}"
+force_push_content = f"程序运行正常。\n\n{push_content_ending}"
+updated_push_content = f"有新的更新。\n\n{push_content_ending}"
 
 if error_content and "成绩为空" not in run_log:
     error_content = "、".join(map(str, error_content))
@@ -219,8 +217,8 @@ else:
         # 推送信息
         first_run_text_response_text = send_message(
             token,
-            "正方教务管理系统成绩推送",
-            first_time_run_integrated_send_info,
+            push_title,
+            first_run_push_content,
         )
 
         # 输出响应内容
@@ -241,8 +239,8 @@ else:
             # 推送信息
             response_text = send_message(
                 token,
-                "正方教务管理系统成绩推送",
-                grades_updated_push_integrated_send_info,
+                push_title,
+                force_push_content if force_push_message else updated_push_content,
             )
             # 输出响应内容
             run_log += f"{response_text}"
@@ -268,7 +266,7 @@ if run_log:
     if github_actions:
         # 整合JobSummary信息
         github_step_summary_run_log = (
-            f"# 正方教务管理系统成绩推送\n{run_log}\n{workflow_info}\n{copyright_text}"
+            f"# 正方教务管理系统成绩推送\n{run_log}\n{workflow_info}"
         )
         # 定义正则表达式模式
         error_content_pattern = r"你因(.*?)原因而运行失败。"
