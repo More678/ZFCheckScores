@@ -14,7 +14,7 @@ def md5_encrypt(string):
     return hashlib.md5(string.encode()).hexdigest()
 
 
-# 获取最近提交的几门课程及其分数，每门课程一行
+# 获取最近提交的几门课程及其分数、学分、绩点和提交时间
 # 没有成绩或获取成绩时出错（此时grade不是列表）则返回空字符串
 def get_latest_grades_text(grade, count=3):
     if not isinstance(grade, list):
@@ -32,6 +32,18 @@ def get_latest_grades_text(grade, count=3):
         except ValueError:
             score = f"{score} ({course['percentage_grades']})"
         lines.append(f"{course['title']}：{score}\n\n")
+        # 教务系统没有提供的信息不显示
+        details = [
+            f"- {name}：{course[key]}\n"
+            for name, key in (
+                ("学分", "credit"),
+                ("绩点", "grade_point"),
+                ("提交时间", "submission_time"),
+            )
+            if course.get(key) not in (None, "")
+        ]
+        if details:
+            lines.append("".join(details) + "\n")
     return "".join(lines)
 
 
@@ -199,7 +211,7 @@ first_run_text = (
 )
 
 # 推送内容
-# Showdoc的内容审核会拒绝包含完整成绩明细的消息，因此只推送最近3门课程的分数
+# Showdoc的内容审核会拒绝包含完整成绩明细的消息，因此只推送最近3门课程的信息
 latest_grades_text = get_latest_grades_text(grade)
 push_content_ending = f"{latest_grades_text}完整信息请登录教务管理系统查看。"
 first_run_push_content = f"程序运行成功，有更新时会通知你。\n\n{push_content_ending}"
