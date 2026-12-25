@@ -14,6 +14,27 @@ def md5_encrypt(string):
     return hashlib.md5(string.encode()).hexdigest()
 
 
+# 获取最近提交的几门课程及其分数，每门课程一行
+# 没有成绩或获取成绩时出错（此时grade不是列表）则返回空字符串
+def get_latest_grades_text(grade, count=3):
+    if not isinstance(grade, list):
+        return ""
+    # 没有提交时间的成绩排在最后
+    latest_grade = sorted(
+        grade, key=lambda course: course["submission_time"] or "", reverse=True
+    )[:count]
+    lines = []
+    for course in latest_grade:
+        score = course["grade"]
+        # 如果成绩非数字，如及格、良好、中等、优秀等，则同时显示百分制成绩
+        try:
+            float(score)
+        except ValueError:
+            score = f"{score} ({course['percentage_grades']})"
+        lines.append(f"{course['title']}：{score}\n\n")
+    return "".join(lines)
+
+
 # 从环境变量中提取教务系统的URL、用户名、密码和TOKEN等信息
 force_push_message = os.environ.get("FORCE_PUSH_MESSAGE")
 github_actions = os.environ.get("GITHUB_ACTIONS")
@@ -166,8 +187,6 @@ workflow_info = (
     f"Beijing Time：{beijing_time}"
 )
 
-copyright_text = "Copyright © 2024 NianBroken. All rights reserved."
-
 # 推送消息的标题
 push_title = "更新提醒"
 
@@ -180,10 +199,12 @@ first_run_text = (
 )
 
 # 推送内容
-# Showdoc的内容审核会拒绝包含课程和成绩明细的消息，因此只推送提醒，不包含任何明细
-first_run_push_content = "程序运行成功，有更新时会通知你。"
-force_push_content = "程序运行正常，请登录教务管理系统查看。"
-updated_push_content = "有新的更新，请登录教务管理系统查看。"
+# Showdoc的内容审核会拒绝包含完整成绩明细的消息，因此只推送最近3门课程的分数
+latest_grades_text = get_latest_grades_text(grade)
+push_content_ending = f"{latest_grades_text}完整信息请登录教务管理系统查看。"
+first_run_push_content = f"程序运行成功，有更新时会通知你。\n\n{push_content_ending}"
+force_push_content = f"程序运行正常。\n\n{push_content_ending}"
+updated_push_content = f"有新的更新。\n\n{push_content_ending}"
 
 if error_content and "成绩为空" not in run_log:
     error_content = "、".join(map(str, error_content))
@@ -245,7 +266,7 @@ if run_log:
     if github_actions:
         # 整合JobSummary信息
         github_step_summary_run_log = (
-            f"# 正方教务管理系统成绩推送\n{run_log}\n{workflow_info}\n{copyright_text}"
+            f"# 正方教务管理系统成绩推送\n{run_log}\n{workflow_info}"
         )
         # 定义正则表达式模式
         error_content_pattern = r"你因(.*?)原因而运行失败。"
