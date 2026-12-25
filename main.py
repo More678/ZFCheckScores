@@ -6,9 +6,7 @@ import shutil
 from scripts.user_login import login
 from scripts.get_user_info import get_user_info
 from scripts.get_grade import get_grade
-from scripts.get_selected_courses import get_selected_courses
 from scripts.push import send_message
-from datetime import datetime
 
 
 # MD5加密
@@ -55,9 +53,6 @@ run_log = ""
 
 # 初始化错误内容
 error_content = []
-
-# 当前时间
-current_time = "------\n" + datetime.now().strftime("%Y-%m-%d %H:%M:%S:%f")[:-3]
 
 # 当前文件名
 current_file_name = os.path.realpath(__file__)
@@ -153,12 +148,6 @@ with open(grade_file_path, "r") as grade_file, open(old_grade_file_path, "r") as
     grade_content = grade_file.read()
     old_grade_content = old_grade_file.read()
 
-# 整合MD5值
-integrated_grade_info += f"\n" f"MD5：{encrypted_integrated_grade_info}"
-
-# 获取未公布成绩的课程和异常的课程
-selected_courses_filtering = get_selected_courses(student_client)
-
 # 工作流信息
 workflow_info = (
     f"------\n"
@@ -180,7 +169,7 @@ workflow_info = (
 copyright_text = "Copyright © 2024 NianBroken. All rights reserved."
 
 # 推送消息的标题
-push_title = "成绩通知"
+push_title = "更新提醒"
 
 # 第一次运行时的提示文本
 first_run_text = (
@@ -190,26 +179,11 @@ first_run_text = (
     "------"
 )
 
-# 整合所有信息
-# 注意此处integrated_send_info保存的是未加密的信息,仅用于信息推送
-# 若是在 Github Actions 等平台运行,请不要使用print(integrated_send_info)
-integrated_send_info = (
-    f"{integrated_info}\n"
-    f"{integrated_grade_info}\n"
-    f"{selected_courses_filtering}\n"
-    f"{workflow_info if github_actions else current_time}\n"
-    f"{copyright_text}"
-)
-
-# 整合首次运行时需要使用到的所有信息
-first_time_run_integrated_send_info = f"{first_run_text}\n" f"{integrated_send_info}"
-
-# 整合成绩已更新时需要使用到的所有信息
-grades_updated_push_integrated_send_info = (
-    f"{'当前成绩如下' if force_push_message else '成绩已更新'}\n"
-    f"------\n"
-    f"{integrated_send_info}"
-)
+# 推送内容
+# Showdoc的内容审核会拒绝包含课程和成绩明细的消息，因此只推送提醒，不包含任何明细
+first_run_push_content = "程序运行成功，有更新时会通知你。"
+force_push_content = "程序运行正常，请登录教务管理系统查看。"
+updated_push_content = "有新的更新，请登录教务管理系统查看。"
 
 if error_content and "成绩为空" not in run_log:
     error_content = "、".join(map(str, error_content))
@@ -223,7 +197,7 @@ else:
         first_run_text_response_text = send_message(
             token,
             push_title,
-            first_time_run_integrated_send_info,
+            first_run_push_content,
         )
 
         # 输出响应内容
@@ -245,7 +219,7 @@ else:
             response_text = send_message(
                 token,
                 push_title,
-                grades_updated_push_integrated_send_info,
+                force_push_content if force_push_message else updated_push_content,
             )
             # 输出响应内容
             run_log += f"{response_text}"
