@@ -2,13 +2,17 @@ import requests
 import json
 import re
 
-# 不推送的行：个人身份信息、内部编号和校验值，这些内容与查看成绩无关
+# 不推送的行：个人身份信息、教师姓名、内部编号、校验值和版权信息，这些内容与查看成绩无关
 EXCLUDED_LINE_PATTERN = re.compile(
-    r"^(?:个人信息|学号|班级|姓名|教学班ID|提交人姓名|MD5)：.*\n?", re.MULTILINE
+    r"^(?:(?:个人信息|学号|班级|姓名|教学班ID|任课教师|提交人姓名|MD5)：|Copyright ).*\n?",
+    re.MULTILINE,
 )
 
 # 不推送的工作流信息：从“工作流信息：”开始，直到版权信息或内容结尾
 WORKFLOW_INFO_PATTERN = re.compile(r"^工作流信息：.*?(?=^Copyright|\Z)", re.MULTILINE | re.DOTALL)
+
+# 未公布成绩的课程中“课程名称 - 任课教师”格式的行
+UNGRADED_COURSE_PATTERN = re.compile(r"^(.+) - .*$", re.MULTILINE)
 
 # 删除部分内容后可能出现的连续分隔线
 REPEATED_SEPARATOR_PATTERN = re.compile(r"------(?:\s*------)+")
@@ -19,8 +23,12 @@ def format_content(content):
     # 删除不需要推送的内容
     content = WORKFLOW_INFO_PATTERN.sub("", content)
     content = EXCLUDED_LINE_PATTERN.sub("", content)
-    # 将连续的分隔线合并为一条
+    # 未公布成绩的课程只保留课程名称
+    before, heading, ungraded = content.partition("未公布成绩的课程：")
+    content = before + heading + UNGRADED_COURSE_PATTERN.sub(r"\1", ungraded)
+    # 将连续的分隔线合并为一条，并删除末尾多余的分隔线
     content = REPEATED_SEPARATOR_PATTERN.sub("------", content).strip()
+    content = content.removesuffix("------").strip()
     # 定义一个字典，用于存储需要替换的字符串及其对应的替换值
     replacements = {
         "------": "\n------\n",  # 替换多连字符为换行后的连字符

@@ -179,11 +179,14 @@ workflow_info = (
 
 copyright_text = "Copyright © 2024 NianBroken. All rights reserved."
 
+# 推送消息的标题
+push_title = "成绩通知"
+
 # 第一次运行时的提示文本
 first_run_text = (
     "你的程序运行成功\n"
     "从现在开始,程序将会每隔 30 分钟自动检测一次成绩是否有更新\n"
-    "若有更新,将通过微信推送及时通知你\n"
+    "若有更新,将及时通知你\n"
     "------"
 )
 
@@ -203,7 +206,7 @@ first_time_run_integrated_send_info = f"{first_run_text}\n" f"{integrated_send_i
 
 # 整合成绩已更新时需要使用到的所有信息
 grades_updated_push_integrated_send_info = (
-    f"{'强制推送信息成功' if force_push_message else '教务管理系统成绩已更新'}\n"
+    f"{'当前成绩如下' if force_push_message else '成绩已更新'}\n"
     f"------\n"
     f"{integrated_send_info}"
 )
@@ -219,7 +222,7 @@ else:
         # 推送信息
         first_run_text_response_text = send_message(
             token,
-            "正方教务管理系统成绩推送",
+            push_title,
             first_time_run_integrated_send_info,
         )
 
@@ -241,7 +244,7 @@ else:
             # 推送信息
             response_text = send_message(
                 token,
-                "正方教务管理系统成绩推送",
+                push_title,
                 grades_updated_push_integrated_send_info,
             )
             # 输出响应内容
