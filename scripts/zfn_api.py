@@ -443,6 +443,7 @@ class Client:
                         "xfjd": i.get("xfjd"),
                         "percentage_grades": i.get("bfzcj"),
                         "course_year": i.get("xnmmc"),
+                        "course_nature": i.get("kcxzmc"),
                     }
                     for i in grade_items
                 ],

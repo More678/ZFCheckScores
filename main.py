@@ -47,28 +47,33 @@ def get_latest_grades_text(grade, count=3):
     return "".join(lines)
 
 
-# 获取GPA信息，包括当前GPA、当前百分制GPA和当学年GPA
-# 当学年指已有成绩的最近一个学年
+# 获取GPA信息，包括当前GPA（含任选课和不含任选课）和当学年GPA
+# 当学年指已有成绩的最近一个学年，按学校的计算规则不计入任选课
 # 没有成绩或获取成绩时出错（此时grade不是列表）则返回空字符串
 def get_gpa_text(grade):
     if not isinstance(grade, list) or not grade:
         return ""
-    gpa, percentage_gpa = calculate_gpa(grade)
-    gpa_text = f"当前GPA：{gpa}\n当前百分制GPA：{percentage_gpa}\n"
 
-    years = [course["course_year"] for course in grade if course.get("course_year")]
-    if years:
-        # 学年格式为"2025-2026"，可以直接比较
-        latest_year = max(years)
-        year_gpa, year_percentage_gpa = calculate_gpa(
-            [course for course in grade if course.get("course_year") == latest_year]
-        )
-        gpa_text += (
-            f"当学年GPA ({latest_year})：{year_gpa}\n"
-            f"当学年百分制GPA ({latest_year})：{year_percentage_gpa}\n"
+    def format_gpa(name, courses, note=""):
+        gpa, percentage_gpa = calculate_gpa(courses)
+        return f"{name}GPA{note}：{gpa}\n{name}百分制GPA{note}：{percentage_gpa}\n"
+
+    gpa_text = format_gpa("当前", grade)
+
+    non_elective_grade = [course for course in grade if course.get("course_nature") != "任选"]
+    if non_elective_grade:
+        gpa_text += format_gpa("当前", non_elective_grade, " (不含任选)")
+
+    # 学年格式为"2025-2026"，可以直接比较
+    latest_year = max((course.get("course_year") or "" for course in non_elective_grade), default="")
+    if latest_year:
+        gpa_text += format_gpa(
+            "当学年",
+            [course for course in non_elective_grade if course.get("course_year") == latest_year],
+            f" ({latest_year}，不含任选)",
         )
     else:
-        print("教务系统未返回学年信息，无法计算当学年GPA")
+        print("没有包含学年信息的非任选课程，无法计算当学年GPA")
     return gpa_text + "\n"
 
 
