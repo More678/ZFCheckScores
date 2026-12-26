@@ -5,7 +5,7 @@ import os
 import shutil
 from scripts.user_login import login
 from scripts.get_user_info import get_user_info
-from scripts.get_grade import get_grade
+from scripts.get_grade import calculate_gpa, get_grade
 from scripts.push import send_message
 
 
@@ -45,6 +45,31 @@ def get_latest_grades_text(grade, count=3):
         # 每门课程之间空一行
         lines.append("\n")
     return "".join(lines)
+
+
+# 获取GPA信息，包括当前GPA、当前百分制GPA和当学年GPA
+# 当学年指已有成绩的最近一个学年
+# 没有成绩或获取成绩时出错（此时grade不是列表）则返回空字符串
+def get_gpa_text(grade):
+    if not isinstance(grade, list) or not grade:
+        return ""
+    gpa, percentage_gpa = calculate_gpa(grade)
+    gpa_text = f"当前GPA：{gpa}\n当前百分制GPA：{percentage_gpa}\n"
+
+    years = [course["course_year"] for course in grade if course.get("course_year")]
+    if years:
+        # 学年格式为"2025-2026"，可以直接比较
+        latest_year = max(years)
+        year_gpa, year_percentage_gpa = calculate_gpa(
+            [course for course in grade if course.get("course_year") == latest_year]
+        )
+        gpa_text += (
+            f"当学年GPA ({latest_year})：{year_gpa}\n"
+            f"当学年百分制GPA ({latest_year})：{year_percentage_gpa}\n"
+        )
+    else:
+        print("教务系统未返回学年信息，无法计算当学年GPA")
+    return gpa_text + "\n"
 
 
 # 从环境变量中提取教务系统的URL、用户名、密码和TOKEN等信息
@@ -205,15 +230,16 @@ push_title = "更新提醒"
 # 第一次运行时的提示文本
 first_run_text = (
     "你的程序运行成功\n"
-    "从现在开始,程序将会每隔 30 分钟自动检测一次成绩是否有更新\n"
+    "从现在开始,程序将会每隔 20 分钟自动检测一次成绩是否有更新\n"
     "若有更新,将及时通知你\n"
     "------"
 )
 
 # 推送内容
-# Showdoc的内容审核会拒绝包含完整成绩明细的消息，因此只推送最近3门课程的信息
+# Showdoc的内容审核会拒绝包含完整成绩明细的消息，因此只推送GPA和最近3门课程的信息
 latest_grades_text = get_latest_grades_text(grade)
-push_content_ending = f"{latest_grades_text}完整信息请登录教务管理系统查看。"
+gpa_text = get_gpa_text(grade)
+push_content_ending = f"{gpa_text}{latest_grades_text}完整信息请登录教务管理系统查看。"
 first_run_push_content = f"程序运行成功，有更新时会通知你。\n\n{push_content_ending}"
 force_push_content = f"程序运行正常。\n\n{push_content_ending}"
 updated_push_content = f"有新的更新。\n\n{push_content_ending}"
