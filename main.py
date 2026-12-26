@@ -31,7 +31,7 @@ def get_latest_grades_text(grade, count=3):
             float(score)
         except ValueError:
             score = f"{score} ({course['percentage_grades']})"
-        lines.append(f"{course['title']}：{score}\n")
+        lines.append(f"课程名称：{course['title']}\n成绩：{score}\n")
         # 教务系统没有提供的信息不显示
         for name, key in (
             ("任课教师", "teacher"),
