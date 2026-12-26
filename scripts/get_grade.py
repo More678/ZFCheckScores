@@ -2,6 +2,32 @@ import time
 import traceback
 
 
+# 计算GPA和百分制GPA，仅统计百分制成绩大于等于60分的课程，没有可统计的课程时返回0
+def calculate_gpa(courses):
+    passed_courses = [course for course in courses if float(course["percentage_grades"]) >= 60]
+
+    # 学分总和
+    total_credit = sum(float(course["credit"]) for course in passed_courses)
+    if not total_credit:
+        return 0, 0
+
+    # 学分绩点总和
+    total_xfjd = sum(float(course["xfjd"]) for course in passed_courses)
+
+    # (百分制成绩*学分)的总和
+    total_percentage_grades = sum(
+        float(course["percentage_grades"]) * float(course["credit"]) for course in passed_courses
+    )
+
+    # GPA计算 (学分*绩点)的总和/学分总和
+    gpa = "{:.2f}".format(total_xfjd / total_credit)
+
+    # 百分制GPA计算 (百分制成绩*学分)的总和/学分总和
+    percentage_gpa = "{:.2f}".format(total_percentage_grades / total_credit)
+
+    return gpa, percentage_gpa
+
+
 def get_grade(student_client, output_type="none"):
     try:
         # 定义重试次数上限为5次
@@ -27,9 +53,6 @@ def get_grade(student_client, output_type="none"):
 
         # 成绩不为空时
         if grade:
-            # 过滤出成绩大于等于60分的课程
-            filtered_grade = list(filter(lambda x: float(x["percentage_grades"]) >= 60, grade))
-
             # 遍历 grade 中的每个字典，将 title 中的中文括号替换为英文括号
             for course_data_grade in grade:
                 course_data_grade["title"] = (
@@ -46,31 +69,8 @@ def get_grade(student_client, output_type="none"):
                 reverse=True,
             )
 
-            # 大于等于60分的课程不为空时
-            if filtered_grade:
-                # 学分总和
-                total_credit = sum(float(course["credit"]) for course in filtered_grade)
-
-                # 学分绩点总和
-                total_xfjd = sum(float(course["xfjd"]) for course in filtered_grade)
-
-                # (百分制成绩*学分)的总和
-                sum_of_percentage_grades_multiplied_by_credits = sum(
-                    float(course["percentage_grades"]) * float(course["credit"])
-                    for course in filtered_grade
-                )
-
-                # GPA计算 (学分*绩点)的总和/学分总和
-                gpa = "{:.2f}".format(total_xfjd / total_credit)
-
-                # 百分制GPA计算 (百分制成绩*学分)的总和/学分总和
-                percentage_gpa = "{:.2f}".format(
-                    sum_of_percentage_grades_multiplied_by_credits / total_credit
-                )
-            else:
-                total_credit = total_xfjd = sum_of_percentage_grades_multiplied_by_credits = gpa = (
-                    percentage_gpa
-                ) = 0
+            # 计算GPA和百分制GPA
+            gpa, percentage_gpa = calculate_gpa(grade)
 
             # 初始化输出成绩信息字符串
             integrated_grade_info = "------\n成绩信息："
